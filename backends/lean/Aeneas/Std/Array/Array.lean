@@ -513,4 +513,49 @@ theorem Array.update_tabulate {α : Type u} {n : Usize} {f g : Nat → α} {x : 
   simp only [set_val_eq, tabulate, from_val, List.getElem_set, List.getElem_ofFn, hv]
   exact h j (by simpa using hj)
 
+/-! A left-to-right pass over an array replaces a prefix of the initial entries.
+The two functions can be different even when a step skips its write. -/
+
+section
+variable {α : Type u} {n : Usize} (src dst : Nat → α)
+
+/-- At the start of step `i`, positions below `i` have their final values. -/
+@[expose] def Array.tabulatePrefix (n : Usize) (src dst : Nat → α) (i : Nat) : Array α n :=
+  tabulate n fun j => if j < i then dst j else src j
+
+@[simp] theorem Array.tabulatePrefix_zero :
+    tabulatePrefix n src dst 0 = tabulate n src := by simp [tabulatePrefix]
+
+@[simp] theorem Array.tabulatePrefix_length :
+    tabulatePrefix n src dst n.val = tabulate n dst := by
+  apply Array.ext
+  refine List.ext_getElem (by simp) fun j hj _ => ?_
+  simp [tabulatePrefix, tabulate] at hj ⊢
+
+/-- The next position still contains its original value. -/
+theorem Array.index_tabulatePrefix {i : Nat} (hi : i < n.val) :
+    (tabulatePrefix n src dst i).index_usize (UScalar.ofNatTrunc i) = ok (src i) := by
+  rw [tabulatePrefix, index_tabulate _ hi, ite_eq_right (Nat.lt_irrefl i)]
+
+/-- Writing the final value advances the prefix by one. -/
+theorem Array.update_tabulatePrefix {i : Nat} (hi : i < n.val) :
+    (tabulatePrefix n src dst i).update (UScalar.ofNatTrunc i) (dst i) =
+      ok (tabulatePrefix n src dst (i + 1)) := by
+  refine update_tabulate hi fun j _ => ?_
+  by_cases h : i = j
+  · subst j; simp
+  · simp [h, show j < i + 1 ↔ j < i by omega]
+
+/-- A write can be skipped if its value already agrees with the output. -/
+theorem Array.tabulatePrefix_skip {i : Nat} (h : src i = dst i) :
+    tabulatePrefix n src dst i = tabulatePrefix n src dst (i + 1) := by
+  unfold tabulatePrefix
+  congr 1
+  funext j
+  by_cases he : i = j
+  · subst j; simp [h]
+  · simp [show j < i + 1 ↔ j < i by omega]
+
+end
+
 end Aeneas.Std
