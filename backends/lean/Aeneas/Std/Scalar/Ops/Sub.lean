@@ -177,9 +177,9 @@ theorem UScalar.ofNatTrunc_sub {ty : UScalarTy} {i j : Nat}
   have hy := ofNatTrunc_val (h.trans_lt hi)
   rw [sub_eq_ok _ _ (by rw [hx, hy]; exact h), hx, hy]
 
-theorem Usize.ofNatTrunc_sub_one {i : Nat} (h : i + 1 < 2 ^ UScalarTy.Usize.numBits) :
-    UScalar.ofNatTrunc (ty := .Usize) (i + 1) - (Usize.ofNat 1 (by decide)) = ok (UScalar.ofNatTrunc i) := by
-  rw [← UScalar.ofNatTrunc_val_self (Usize.ofNat 1 (by decide))]
-  exact UScalar.ofNatTrunc_sub (ty := .Usize) (j := 1) (Nat.succ_pos _) h
+uscalar theorem «%S».ofNatTrunc_sub_one {i : Nat} (h : i + 1 < 2 ^ UScalarTy.«%S».numBits) :
+    UScalar.ofNatTrunc (ty := UScalarTy.«%S») (i + 1) - («%S».ofNat 1 (by decide)) = ok (UScalar.ofNatTrunc i) := by
+  rw [← UScalar.ofNatTrunc_val_self («%S».ofNat 1 (by decide))]
+  exact UScalar.ofNatTrunc_sub (ty := UScalarTy.«%S») (j := 1) (Nat.succ_pos _) h
 
 end Aeneas.Std

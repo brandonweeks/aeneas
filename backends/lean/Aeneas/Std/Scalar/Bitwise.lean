@@ -165,6 +165,32 @@ instance {ty} : Complement (IScalar ty) where
 ## Bit shifts
 -/
 
+/-- Exact result of a checked left shift by an unsigned scalar. -/
+theorem UScalar.shiftLeft_eq_ok {ty tys} (x : UScalar ty) (y : UScalar tys)
+    (h : y.val < ty.numBits) :
+    x <<< y = ok (⟨x.bv <<< y.val⟩ : UScalar ty) := by
+  simp only [HShiftLeft.hShiftLeft, shiftLeft_UScalar, shiftLeft, h, reduceIte]
+
+/-- Shift by a natural index that fits the shift operand and is below the word width. -/
+theorem UScalar.shiftLeft_ofNatTrunc {ty tys} (x : UScalar ty) {i : Nat}
+    (hi : i < ty.numBits) (hs : i < 2 ^ tys.numBits) :
+    x <<< ofNatTrunc (ty := tys) i = ok (⟨x.bv <<< i⟩ : UScalar ty) := by
+  have hv := ofNatTrunc_val hs
+  rw [shiftLeft_eq_ok _ _ (by rwa [hv]), hv]
+
+/-- Exact result of a checked right shift by an unsigned scalar. -/
+theorem UScalar.shiftRight_eq_ok {ty tys} (x : UScalar ty) (y : UScalar tys)
+    (h : y.val < ty.numBits) :
+    x >>> y = ok (⟨x.bv >>> y.val⟩ : UScalar ty) := by
+  simp only [HShiftRight.hShiftRight, shiftRight_UScalar, shiftRight, h, reduceIte]
+
+/-- Shift by a natural index that fits the shift operand and is below the word width. -/
+theorem UScalar.shiftRight_ofNatTrunc {ty tys} (x : UScalar ty) {i : Nat}
+    (hi : i < ty.numBits) (hs : i < 2 ^ tys.numBits) :
+    x >>> ofNatTrunc (ty := tys) i = ok (⟨x.bv >>> i⟩ : UScalar ty) := by
+  have hv := ofNatTrunc_val hs
+  rw [shiftRight_eq_ok _ _ (by rwa [hv]), hv]
+
 theorem UScalar.ShiftRight_spec {ty0 ty1} (x : UScalar ty0) (y : UScalar ty1)
   (hy : y.val < ty0.numBits) :
   (x >>> y) ⦃ z =>
