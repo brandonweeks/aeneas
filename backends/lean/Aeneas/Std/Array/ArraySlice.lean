@@ -536,6 +536,25 @@ theorem Array.index_mut_copy_adjacent {α : Type u} [Inhabited α] {n : Usize}
     rw [vx, ← len, List.take_left]
   rw [vy, take, ← hy, ← List.drop_drop, drop, List.drop_drop]
 
+/-- Two adjacent copies into a pre-filled array leave the fill value on both sides.
+Giving the padded contents of the desired array suffices to identify the final write-back. -/
+theorem Array.index_mut_copy_adjacent_repeat {α : Type u} [Inhabited α] {n : Usize}
+    (inst : core.marker.Copy α) (fill : α) (x y : Slice α) (out : Array α n) {i j k : Nat}
+    (hx : i + x.val.length = j) (hy : j + y.val.length = k) (hk : k ≤ n.val)
+    (hout : out.val = List.replicate i fill ++ x.val ++ y.val ++ List.replicate (n.val - k) fill) :
+    ∃ s back t back', core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) (Array.repeat n fill)
+        ⟨UScalar.ofNatTrunc i, UScalar.ofNatTrunc j⟩ = ok (s, back) ∧
+      core.slice.Slice.copy_from_slice inst s x = ok x ∧
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) (back x)
+        ⟨UScalar.ofNatTrunc j, UScalar.ofNatTrunc k⟩ = ok (t, back') ∧
+      core.slice.Slice.copy_from_slice inst t y = ok y ∧ back' y = out := by
+  obtain ⟨s, back, t, back', hs, cx, ht, cy, val⟩ :=
+    index_mut_copy_adjacent inst (Array.repeat n fill) x y hx hy hk
+  refine ⟨s, back, t, back', hs, cx, ht, cy, Array.ext _ _ ?_⟩
+  rw [val, repeat_val, List.take_replicate, Nat.min_eq_left (by omega), List.drop_replicate, hout]
+
 /-- A contiguous range of a tabulation is the finite family starting at the lower bound. -/
 theorem Array.index_tabulate_range {α : Type u} {n : Usize} (f : Nat → α)
     {a b k : Nat} (h : a + k = b) (hb : b ≤ n.val) :
