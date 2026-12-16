@@ -484,6 +484,11 @@ def Array.Insts.CoreMarkerCopy {T : Type _} (N : Std.Usize)
 @[expose] def Array.tabulate {α : Type u} (n : Usize) (f : Nat → α) : Array α n :=
   .from (List.ofFn fun i : Fin n.val => f i.val) (by simp)
 
+/-- A constant tabulation is the array produced by Rust's repeat expression. -/
+theorem Array.tabulate_const {α : Type u} (n : Usize) (x : α) :
+    tabulate n (fun _ => x) = Array.repeat n x := by
+  simp [tabulate, Array.repeat]
+
 /-- Identify the entries of a tabulation with a finite family of the same length. -/
 theorem Array.val_tabulate_ofFn {α : Type u} {n : Usize} {k : Nat}
     {f : Nat → α} {g : Fin k → α} (hn : n.val = k) (h : ∀ i : Fin k, f i.val = g i) :

@@ -1,9 +1,11 @@
 module
 
 public import Aeneas.Std.WP
+public import Aeneas.Std.Array.Array
+public import Aeneas.Std.Scalar.Notations
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 
-/-! Exact results for loops accumulating a sum, a count, or a polynomial evaluation.
+/-! Exact results for loops traversing arrays and accumulating values.
 The state and output encodings let callers keep the mathematical accumulator separate
 from its Rust representation. Each step must succeed, including checked arithmetic. -/
 
@@ -14,6 +16,59 @@ namespace Aeneas.Std
 open Result
 
 variable {α : Type u} {β : Type v} {body : α → Result (ControlFlow α β)}
+
+/-- Traverse a range backwards, stopping at `lo`. A step from `i + 1` to `i`
+is required only when `lo ≤ i < hi`. -/
+theorem loop.eq_of_steps_down (state : Nat → α) {lo hi : Nat} (hle : lo ≤ hi)
+    {out : β} (done : body (state lo) = ok (.done out))
+    (step : ∀ i, lo ≤ i → i < hi → body (state (i + 1)) = ok (.cont (state i))) :
+    loop body (state hi) = ok out := by
+  refine loop.eq_of_steps (fun i => state (hi - i)) (hi - lo) rfl ?_ ?_
+  · simpa only [Nat.sub_sub_self hle] using done
+  intro i hi'
+  rw [show hi - i = hi - (i + 1) + 1 by omega]
+  exact step _ (by omega) (by omega)
+
+/-- A forward traversal of a finite family computes the left fold in index order.
+The state may encode the accumulator differently from the final result. -/
+theorem loop.eq_foldl {X : Type w} {A : Type x} {n : Nat} (xs : Fin n → X)
+    (f : A → X → A) (a₀ : A) (state : Nat → A → α) (out : A → β)
+    {start : α} (init : start = state 0 a₀)
+    (done : ∀ a, body (state n a) = ok (.done (out a)))
+    (step : ∀ i (hi : i < n) a, body (state i a) =
+      ok (.cont (state (i + 1) (f a (xs ⟨i, hi⟩))))) :
+    loop body start = ok (out ((List.ofFn xs).foldl f a₀)) := by
+  let acc := fun i => ((List.ofFn xs).take i).foldl f a₀
+  refine loop.eq_of_steps (fun i => state i (acc i)) n (by simpa [acc] using init) ?_ ?_
+  · simpa [acc, List.take_of_length_le (show (List.ofFn xs).length ≤ n by simp)] using
+      done ((List.ofFn xs).foldl f a₀)
+  intro i hi
+  rw [step i hi]
+  simp only [acc, List.take_succ_eq_append_getElem (show i < (List.ofFn xs).length by simpa),
+    List.getElem_ofFn, List.foldl_append, List.foldl_cons, List.foldl_nil]
+
+/-- A left-to-right array pass, including passes that skip unchanged entries.
+The step can read the original entry, write its replacement or keep an equal
+entry. The array length guarantees that the checked counter increment succeeds. -/
+theorem loop.eq_tabulate {X : Type w} (n : Usize) (src dst : Nat → X)
+    (state : Array X n → Usize → α) {out : β}
+    (done : body (state (Array.tabulate n dst) n) = ok (.done out))
+    (step : ∀ i < n.val, ∀ a b : Array X n,
+      a.index_usize (UScalar.ofNatTrunc i) = ok (src i) →
+      a.update (UScalar.ofNatTrunc i) (dst i) = ok b →
+      (src i = dst i → a = b) →
+      UScalar.ofNatTrunc (ty := .Usize) i + 1#usize = ok (UScalar.ofNatTrunc (i + 1)) →
+      body (state a (UScalar.ofNatTrunc i)) =
+        ok (.cont (state b (UScalar.ofNatTrunc (i + 1))))) :
+    loop body (state (Array.tabulate n src) 0#usize) = ok out := by
+  refine loop.eq_of_steps
+    (fun i => state (Array.tabulatePrefix n src dst i) (UScalar.ofNatTrunc i)) n.val
+    (by simp [Usize.ofNatTrunc_zero]) ?_ ?_
+  · simpa only [Array.tabulatePrefix_length, UScalar.ofNatTrunc_val_self] using done
+  intro i hi
+  exact step i hi _ _ (Array.index_tabulatePrefix src dst hi)
+    (Array.update_tabulatePrefix src dst hi) (Array.tabulatePrefix_skip src dst)
+    (Usize.ofNatTrunc_add_one (lt_of_le_of_lt hi n.hBounds))
 
 /-- A loop that adds one term per iteration computes the sum over its index range. -/
 theorem loop.eq_sum {R : Type w} [AddCommMonoid R] (n : Nat) (f : Nat → R)
