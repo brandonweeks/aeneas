@@ -194,4 +194,14 @@ theorem UScalar.ofNatCore_bv_lt_equiv {ty} (x y : Nat) (hx) (hy) :
 @[simp, scalar_tac_simps] theorem U128.zero_max_val_eq (x : U128) : 0 ⊔ x.val = x.val := by scalar_tac
 @[simp, scalar_tac_simps] theorem Usize.zero_max_val_eq (x : Usize) : 0 ⊔ x.val = x.val := by scalar_tac
 
+theorem UScalar.ofNatTrunc_lt {ty : UScalarTy} {i j : Nat}
+    (hi : i < 2 ^ ty.numBits) (hj : j < 2 ^ ty.numBits) :
+    ofNatTrunc (ty := ty) i < ofNatTrunc j ↔ i < j := by
+  rw [lt_equiv, ofNatTrunc_val hi, ofNatTrunc_val hj]
+
+theorem UScalar.ofNatTrunc_le {ty : UScalarTy} {i j : Nat}
+    (hi : i < 2 ^ ty.numBits) (hj : j < 2 ^ ty.numBits) :
+    ofNatTrunc (ty := ty) i ≤ ofNatTrunc j ↔ i ≤ j := by
+  rw [le_equiv, ofNatTrunc_val hi, ofNatTrunc_val hj]
+
 end Aeneas.Std

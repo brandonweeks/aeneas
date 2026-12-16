@@ -186,4 +186,15 @@ theorem UScalar.add_eq_ok {ty} (x y : UScalar ty) (h : x.val + y.val ≤ UScalar
   intro z hv
   rw [← hv, ofNatTrunc_val_self]
 
+theorem UScalar.ofNatTrunc_add {ty : UScalarTy} {i j : Nat} (h : i + j < 2 ^ ty.numBits) :
+    ofNatTrunc (ty := ty) i + ofNatTrunc (ty := ty) j = ok (ofNatTrunc (i + j)) := by
+  have hi := ofNatTrunc_val (ty := ty) (show i < _ by omega)
+  have hj := ofNatTrunc_val (ty := ty) (show j < _ by omega)
+  rw [add_eq_ok _ _ (by rw [hi, hj, UScalar.max]; omega), hi, hj]
+
+theorem Usize.ofNatTrunc_add_one {i : Nat} (h : i + 1 < 2 ^ UScalarTy.Usize.numBits) :
+    UScalar.ofNatTrunc (ty := .Usize) i + (Usize.ofNat 1 (by decide)) = ok (UScalar.ofNatTrunc (i + 1)) := by
+  rw [← UScalar.ofNatTrunc_val_self (Usize.ofNat 1 (by decide))]
+  exact UScalar.ofNatTrunc_add (ty := .Usize) (j := 1) h
+
 end Aeneas.Std
