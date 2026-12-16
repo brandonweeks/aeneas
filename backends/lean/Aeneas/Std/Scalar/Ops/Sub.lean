@@ -162,4 +162,12 @@ iscalar @[step] theorem «%S».sub_spec {x y : «%S»}
   x - y ⦃ z => (↑z : Int) = ↑x - ↑y ⦄ :=
   IScalar.sub_spec (by scalar_tac) (by scalar_tac)
 
+/-- Exact result of checked unsigned subtraction within bounds. -/
+theorem UScalar.sub_eq_ok {ty} (x y : UScalar ty) (h : y.val ≤ x.val) :
+    x - y = ok (ofNatTrunc (x.val - y.val)) := by
+  apply spec_eq_iff.mp
+  apply spec_mono (sub_spec h)
+  intro z hv
+  rw [← hv.1, ofNatTrunc_val_self]
+
 end Aeneas.Std

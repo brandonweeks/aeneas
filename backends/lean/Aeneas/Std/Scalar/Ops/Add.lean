@@ -178,4 +178,12 @@ attribute [rust_fun "core::ops::arith::{core::ops::arith::Add<&'0 u128, u128, u1
 attribute [rust_fun "core::ops::arith::{core::ops::arith::Add<&'0 usize, usize, usize>}::add"]
   SharedUsize.Insts.CoreOpsArithAddUsizeUsize.add
 
+/-- Exact result of checked unsigned addition within bounds. -/
+theorem UScalar.add_eq_ok {ty} (x y : UScalar ty) (h : x.val + y.val ≤ UScalar.max ty) :
+    x + y = ok (ofNatTrunc (x.val + y.val)) := by
+  apply spec_eq_iff.mp
+  apply spec_mono (add_spec h)
+  intro z hv
+  rw [← hv, ofNatTrunc_val_self]
+
 end Aeneas.Std

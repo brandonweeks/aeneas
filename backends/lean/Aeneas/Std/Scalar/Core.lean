@@ -1345,6 +1345,17 @@ example (l : List (BitVec UScalarTy.U8.numBits)) :
      have the proper shape. -/
   simp only [UScalarTy.U8_numBits_eq, ↓U8.bv_UScalar_mk, List.map_id_fun, id_eq]
 
+/-- Construct an unsigned scalar from the low bits of a natural number.
+Useful for loop states that are only proved in bounds on the visited indices. -/
+@[expose] def UScalar.ofNatTrunc {ty : UScalarTy} (i : Nat) : UScalar ty :=
+  ⟨BitVec.ofNat _ i⟩
+
+theorem UScalar.ofNatTrunc_val {ty : UScalarTy} {i : Nat} (h : i < 2 ^ ty.numBits) :
+    (ofNatTrunc (ty := ty) i).val = i := Nat.mod_eq_of_lt h
+
+@[simp] theorem UScalar.ofNatTrunc_val_self {ty : UScalarTy} (x : UScalar ty) :
+    ofNatTrunc x.val = x := by simp [ofNatTrunc]
+
 end Std
 
 end Aeneas

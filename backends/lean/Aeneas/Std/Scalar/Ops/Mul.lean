@@ -159,4 +159,12 @@ iscalar @[step] theorem «%S».mul_spec {x y : «%S»}
   (x * y) ⦃ z => (↑z : Int) = ↑x * ↑y ⦄ :=
   IScalar.mul_spec (by scalar_tac) (by scalar_tac)
 
+/-- Exact result of checked unsigned multiplication within bounds. -/
+theorem UScalar.mul_eq_ok {ty} (x y : UScalar ty) (h : x.val * y.val ≤ UScalar.max ty) :
+    x * y = ok (ofNatTrunc (x.val * y.val)) := by
+  apply spec_eq_iff.mp
+  apply spec_mono (mul_spec h)
+  intro z hv
+  rw [← hv, ofNatTrunc_val_self]
+
 end Aeneas.Std

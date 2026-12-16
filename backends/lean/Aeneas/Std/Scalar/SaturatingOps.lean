@@ -38,6 +38,16 @@ def UScalar.saturating_sub {ty : UScalarTy} (x y : UScalar ty) : UScalar ty :=
 /- [core::num::{u8}::saturating_sub] -/
 uscalar def core.num.«%S».saturating_sub := @UScalar.saturating_sub UScalarTy.«%S»
 
+theorem UScalar.saturating_sub_val {ty} (x y : UScalar ty) :
+    (x.saturating_sub y).val = x.val - y.val := by
+  unfold saturating_sub
+  rw [Nat.max_eq_right (Nat.zero_le _)]
+  exact ofNatTrunc_val ((Nat.sub_le x.val y.val).trans_lt x.hBounds)
+
+uscalar @[simp] theorem core.num.«%S».saturating_sub_val (x y : «%S») :
+    (core.num.«%S».saturating_sub x y).val = x.val - y.val :=
+  UScalar.saturating_sub_val x y
+
 /-!
 Saturating sub: signed
 -/
