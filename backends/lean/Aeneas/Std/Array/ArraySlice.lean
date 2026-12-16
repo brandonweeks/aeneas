@@ -554,6 +554,21 @@ theorem Array.index_tabulate_range {α : Type u} {n : Usize} (f : Nat → α)
   rw [List.getElem_slice _ _ _ _ (by simp only [List.length_ofFn] at hj; simp; omega)]
   simp [tabulate]
 
+/-- Copy a range of a tabulated array into a slice of the same length. The
+witness is both the borrowed source and the new value of the destination. -/
+theorem Array.index_copy_tabulate_range {α : Type u} {n : Usize}
+    (inst : core.marker.Copy α) (f : Nat → α) {a b k : Nat}
+    {dst : Slice α} (hd : dst.len = UScalar.ofNatTrunc k)
+    (h : a + k = b) (hb : b ≤ n.val) :
+    ∃ s, core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) (tabulate n f)
+        ⟨UScalar.ofNatTrunc a, UScalar.ofNatTrunc b⟩ = ok s ∧
+      core.slice.Slice.copy_from_slice inst dst s = ok s ∧
+      s.val = List.ofFn (fun i : Fin k => f (a + i.val)) := by
+  obtain ⟨s, hs, hv⟩ := index_tabulate_range f h hb
+  exact ⟨s, hs, core.slice.Slice.copy_from_slice.eq_ok inst dst s
+    (hd.trans (Slice.len_ofFn hv).symm), hv⟩
+
 /-- Taking a prefix keeps the original indices. -/
 theorem Array.index_tabulate_prefix {α : Type u} {n : Usize} (f : Nat → α)
     {k : Nat} (hk : k ≤ n.val) :
