@@ -1025,6 +1025,12 @@ theorem core.slice.Slice.copy_from_slice.step_spec (copyInst : core.marker.Copy 
   simp only [Slice.len]
   simp [h]
 
+/-- Copying between slices with equal Rust lengths returns the source contents. -/
+theorem core.slice.Slice.copy_from_slice.eq_ok (copyInst : core.marker.Copy α) (dst src : Slice α)
+    (h : dst.len = src.len) : copy_from_slice copyInst dst src = ok src := by
+  apply WP.spec_eq_iff.mp
+  exact step_spec copyInst dst src (by rw [← Slice.len_val, ← Slice.len_val, h])
+
 @[expose] def Slice.mapM  {α β} (f : α → Result β) (x : Slice α) : Result (Slice β) :=
   do let ⟨l, p⟩ ← List.mapM_with_length f x.val
      ok (.from l (by grind))

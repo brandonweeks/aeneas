@@ -170,12 +170,17 @@ theorem UScalar.sub_eq_ok {ty} (x y : UScalar ty) (h : y.val ≤ x.val) :
   intro z hv
   rw [← hv.1, ofNatTrunc_val_self]
 
+/-- A natural offset bounded by an unsigned index fits its type and can be subtracted. -/
+theorem UScalar.sub_ofNatTrunc {ty} (x : UScalar ty) {j : Nat} (h : j ≤ x.val) :
+    x - ofNatTrunc (ty := ty) j = ok (ofNatTrunc (x.val - j)) := by
+  have hj := ofNatTrunc_val (h.trans_lt x.hBounds)
+  rw [sub_eq_ok _ _ (by rwa [hj]), hj]
+
 theorem UScalar.ofNatTrunc_sub {ty : UScalarTy} {i j : Nat}
     (h : j ≤ i) (hi : i < 2 ^ ty.numBits) :
     ofNatTrunc (ty := ty) i - ofNatTrunc (ty := ty) j = ok (ofNatTrunc (i - j)) := by
   have hx := ofNatTrunc_val hi
-  have hy := ofNatTrunc_val (h.trans_lt hi)
-  rw [sub_eq_ok _ _ (by rw [hx, hy]; exact h), hx, hy]
+  rw [sub_ofNatTrunc _ (by rwa [hx]), hx]
 
 uscalar theorem «%S».ofNatTrunc_sub_one {i : Nat} (h : i + 1 < 2 ^ UScalarTy.«%S».numBits) :
     UScalar.ofNatTrunc (ty := UScalarTy.«%S») (i + 1) - («%S».ofNat 1 (by decide)) = ok (UScalar.ofNatTrunc i) := by

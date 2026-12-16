@@ -484,6 +484,14 @@ def Array.Insts.CoreMarkerCopy {T : Type _} (N : Std.Usize)
 @[expose] def Array.tabulate {α : Type u} (n : Usize) (f : Nat → α) : Array α n :=
   .from (List.ofFn fun i : Fin n.val => f i.val) (by simp)
 
+/-- Identify the entries of a tabulation with a finite family of the same length. -/
+theorem Array.val_tabulate_ofFn {α : Type u} {n : Usize} {k : Nat}
+    {f : Nat → α} {g : Fin k → α} (hn : n.val = k) (h : ∀ i : Fin k, f i.val = g i) :
+    (tabulate n f).val = List.ofFn g := by
+  subst k
+  rw [tabulate, from_val]
+  exact congrArg List.ofFn (funext h)
+
 theorem Array.index_usize_tabulate {α : Type u} {n : Usize} (f : Nat → α) (i : Usize)
     (hi : i.val < n.val) : (tabulate n f).index_usize i = ok (f i.val) := by
   simp [index_usize, tabulate, hi]
