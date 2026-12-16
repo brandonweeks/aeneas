@@ -105,6 +105,11 @@ theorem spec_fail (e : Error) : spec (fail e) p ↔ False := by simp [Result.fai
 @[simp, grind =, agrind =]
 theorem spec_div : spec div p ↔ False := ⟨DWP.div_false, False.elim⟩
 
+/-- An exact total-correctness postcondition determines the result. -/
+theorem spec_eq_iff {α : Type u} {m : Result α} {x : α} :
+    spec m (fun a => a = x) ↔ m = ok x := by
+  cases m <;> simp [spec_ok, spec_div]
+
 /-! ### `spec_*` for tuple posts
 
 Needed now with the new `uncurry`-based pattern matching. -/
@@ -748,6 +753,21 @@ namespace Aeneas.Std
 /-!
 # Loops
 -/
+
+open Result in
+/-- Evaluate a loop from the states it visits. The state need not include a counter.
+After `n` continuations, the next call to the body returns `out`. -/
+theorem loop.eq_of_steps {α : Type u} {β : Type v} {body : α → Result (ControlFlow α β)}
+    {start : α} {out : β} (state : Nat → α) (n : Nat) (init : start = state 0)
+    (done : body (state n) = ok (.done out))
+    (step : ∀ i < n, body (state i) = ok (.cont (state (i + 1)))) :
+    loop body start = ok out := by
+  subst start
+  induction n generalizing state with
+  | zero => rw [loop.eq_1, done, bind_ok]
+  | succ n ih =>
+    rw [loop.eq_1, step 0 (Nat.zero_lt_succ _), bind_ok]
+    exact ih (fun i => state (i + 1)) done (fun i hi => step _ (Nat.succ_lt_succ hi))
 
 /-- General spec for loops with a termination measure.
 
