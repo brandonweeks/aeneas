@@ -13,6 +13,14 @@ open Result Error Arith ScalarElab WP
 # Bitwise Operations: Definitions
 -/
 
+/- Count the set bits of the integer's fixed-width representation, including the sign bit. -/
+scalar @[expose, step_pure_def] def core.num.«%S».count_ones (x : «%S») : U32 :=
+  ⟨x.bv.cpop.setWidth 32⟩
+
+example : (core.num.U16.count_ones ⟨0#16⟩).bv = 0#32 := by decide
+example : (core.num.I8.count_ones ⟨-1#8⟩).bv = 8#32 := by decide
+example : (core.num.U128.count_ones ⟨1#128 <<< 127⟩).bv = 1#32 := by decide +kernel
+
 /-!
 Bit shifts
 -/

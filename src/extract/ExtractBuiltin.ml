@@ -849,7 +849,7 @@ let mk_builtin_funs () : (pattern * Pure.builtin_fun_info) list =
             ^ StringUtils.capitalize_first_letter ty
             ^ "." ^ fun_name)
           [ (false, "cmp"); (false, "max"); (false, "min"); (true, "clamp") ]
-      (* Binops *)
+      (* Integer methods *)
       @ List.flatten
           (List.map
              (fun int_name ->
@@ -875,6 +875,7 @@ let mk_builtin_funs () : (pattern * Pure.builtin_fun_info) list =
                    (true, "overflowing_div");
                    (false, "rotate_left");
                    (false, "rotate_right");
+                   (false, "count_ones");
                  ])
              all_int_names)
       @ lean_builtin_funs)
