@@ -1090,4 +1090,18 @@ theorem core.slice.Slice.fill.spec {T : Type _} (cloneInst : core.clone.Clone T)
       exact hl' i h1
   simp [hrep, Slice.length]
 
+/-- Recover the length of a slice specified by a finite family. -/
+theorem Slice.len_ofFn {α : Type u} {s : Slice α} {n : Nat} {f : Fin n → α}
+    (hs : s.val = List.ofFn f) : s.len = UScalar.ofNatTrunc n := by
+  have h : s.len.val = n := by rw [len_val]; change s.val.length = _; simp [hs]
+  rw [← h, UScalar.ofNatTrunc_val_self]
+
+/-- Read a slice whose contents are specified by a finite family. -/
+theorem Slice.index_usize_ofFn {α : Type u} {s : Slice α} {n : Nat} {f : Fin n → α}
+    (hs : s.val = List.ofFn f) {i : Nat} (hi : i < n) :
+    s.index_usize (UScalar.ofNatTrunc i) = ok (f ⟨i, hi⟩) := by
+  have hv : s.len.val = n := by rw [len_val]; change s.val.length = _; simp [hs]
+  have h := UScalar.ofNatTrunc_val (ty := .Usize) ((hi.trans_eq hv.symm).trans s.len.hBounds)
+  simp [index_usize, hs, h, hi]
+
 end Aeneas.Std

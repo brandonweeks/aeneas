@@ -489,4 +489,36 @@ def Array.Insts.CoreConvertAsMutSlice (T : Type _) (N : Std.Usize) :
   as_mut := Array.Insts.CoreConvertAsMutSlice.as_mut
 }
 
+/-- A contiguous range of a tabulation is the finite family starting at the lower bound. -/
+theorem Array.index_tabulate_range {α : Type u} {n : Usize} (f : Nat → α)
+    {a b k : Nat} (h : a + k = b) (hb : b ≤ n.val) :
+    ∃ s, core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) (tabulate n f)
+        ⟨UScalar.ofNatTrunc a, UScalar.ofNatTrunc b⟩ = ok s ∧
+      s.val = List.ofFn (fun i : Fin k => f (a + i.val)) := by
+  have ha := UScalar.ofNatTrunc_val (ty := .Usize) (show a < _ from
+    (show a ≤ n.val by omega).trans_lt n.hBounds)
+  have hv := UScalar.ofNatTrunc_val (ty := .Usize) (hb.trans_lt n.hBounds)
+  rw [index_SliceIndexRangeUsizeSlice, core.slice.index.SliceIndexRangeUsizeSlice.index,
+    ite_eq_left (by simp [ha, hv]; omega)]
+  refine ⟨_, rfl, ?_⟩
+  simp only [Slice.from_val, Array.to_slice, ha, hv]
+  refine List.ext_getElem (by simp [List.slice_length]; omega) fun i hi hj => ?_
+  rw [List.getElem_slice _ _ _ _ (by simp only [List.length_ofFn] at hj; simp; omega)]
+  simp [tabulate]
+
+/-- Taking a prefix keeps the original indices. -/
+theorem Array.index_tabulate_prefix {α : Type u} {n : Usize} (f : Nat → α)
+    {k : Nat} (hk : k ≤ n.val) :
+    ∃ s, core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeToUsizeSlice α)) (tabulate n f)
+        ⟨UScalar.ofNatTrunc k⟩ = ok s ∧ s.val = List.ofFn (fun i : Fin k => f i.val) := by
+  have hv := UScalar.ofNatTrunc_val (ty := .Usize) (hk.trans_lt n.hBounds)
+  rw [index_SliceIndexRangeToUsizeSlice, core.slice.index.SliceIndexRangeToUsizeSlice.index,
+    ite_eq_left (by simp [hv, hk])]
+  refine ⟨_, rfl, ?_⟩
+  simp only [Slice.from_val, Array.to_slice, hv, List.slice_zero_j]
+  refine List.ext_getElem (by simp [hk]) fun i hi hj => ?_
+  simp [tabulate]
+
 end Aeneas.Std
