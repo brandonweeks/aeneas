@@ -137,6 +137,22 @@ theorem Slice.index_usize_rev {n : Nat} (hn : n < 2 ^ UScalarTy.Usize.numBits)
 /-- A checked scan of a constant prefix. The body may stop early on other inputs.
 For each visited index the guard succeeds, the read returns the known value, and
 the counter can advance without overflowing. Nothing is required of the suffix. -/
+theorem loop.eq_scan_prefix_ofFn {X : Type w} {n : Usize} (f : Fin n.val → X) {k : Nat}
+    (hk : k ≤ n.val) (x : X) (hpref : ∀ i : Fin n.val, i.val < k → f i = x)
+    {body : Usize → Result (ControlFlow Usize β)} {out : β}
+    (done : body (UScalar.ofNatTrunc k) = ok (.done out))
+    (step : ∀ i : Usize, i < UScalar.ofNatTrunc k →
+      (Array.ofFn n f).index_usize i = ok x →
+      ∀ j, i + 1#usize = ok j → body i = ok (.cont j)) :
+    loop body 0#usize = ok out := by
+  refine loop.eq_of_steps UScalar.ofNatTrunc k Usize.ofNatTrunc_zero.symm done ?_
+  intro i hi
+  have h := hk.trans_lt n.hBounds
+  apply step _ ((UScalar.ofNatTrunc_lt (hi.trans h) h).mpr hi)
+  · rw [Array.index_ofFn _ (hi.trans_le hk), hpref _ hi]
+  · exact Usize.ofNatTrunc_add_one (lt_of_le_of_lt hi h)
+
+/-- Scan a constant prefix of an array tabulated on natural indices. -/
 theorem loop.eq_scan_prefix {X : Type w} {n : Usize} (f : Nat → X) {k : Nat}
     (hk : k ≤ n.val) (x : X) (hpref : ∀ i < k, f i = x)
     {body : Usize → Result (ControlFlow Usize β)} {out : β}
@@ -144,13 +160,8 @@ theorem loop.eq_scan_prefix {X : Type w} {n : Usize} (f : Nat → X) {k : Nat}
     (step : ∀ i : Usize, i < UScalar.ofNatTrunc k →
       (Array.tabulate n f).index_usize i = ok x →
       ∀ j, i + 1#usize = ok j → body i = ok (.cont j)) :
-    loop body 0#usize = ok out := by
-  refine loop.eq_of_steps UScalar.ofNatTrunc k Usize.ofNatTrunc_zero.symm done ?_
-  intro i hi
-  have h := hk.trans_lt n.hBounds
-  apply step _ ((UScalar.ofNatTrunc_lt (hi.trans h) h).mpr hi)
-  · rw [Array.index_tabulate _ (hi.trans_le hk), hpref i hi]
-  · exact Usize.ofNatTrunc_add_one (lt_of_le_of_lt hi h)
+    loop body 0#usize = ok out :=
+  loop.eq_scan_prefix_ofFn (n := n) (fun i => f i.val) hk x (fun i => hpref i.val) done step
 
 /-- A left-to-right array pass, including passes that skip unchanged entries.
 The step can read the original entry, write its replacement or keep an equal
