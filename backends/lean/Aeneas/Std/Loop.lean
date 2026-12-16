@@ -3,7 +3,9 @@ module
 public import Aeneas.Std.WP
 public import Aeneas.Std.Array.Array
 public import Aeneas.Std.Scalar.Notations
+public import Aeneas.Std.Scalar.Ops.Sub
 public import Mathlib.Algebra.BigOperators.Ring.Finset
+public import Mathlib.Data.Fintype.BigOperators
 
 /-! Exact results for loops traversing arrays and accumulating values.
 The state and output encodings let callers keep the mathematical accumulator separate
@@ -216,5 +218,30 @@ theorem loop.eq_horner {R : Type w} [Semiring R] (n : Nat) (f : Nat → R) (x : 
   refine ⟨_, step i hi a, ?_⟩
   unfold result
   rw [add_mul, mul_assoc, ← pow_succ', add_assoc, add_comm (f i * x ^ i), Finset.sum_range_succ]
+
+/-- Horner evaluation of a finite family with a checked Rust countdown.
+The step sees a valid coefficient index and the successful counter decrement.
+No coefficient is needed when the length is zero. -/
+theorem loop.eq_horner_ofFn {R : Type w} [Semiring R] {n : Nat}
+    (hn : n < 2 ^ UScalarTy.Usize.numBits) (f : Fin n → R) (x : R)
+    (state : Usize → R → α) (out : R → β)
+    (done : ∀ a, body (state 0#usize a) = ok (.done (out a)))
+    (step : ∀ (i : Fin n) a,
+      UScalar.ofNatTrunc (i.val + 1) > 0#usize →
+      UScalar.ofNatTrunc (ty := .Usize) (i.val + 1) - 1#usize = ok (UScalar.ofNatTrunc i.val) →
+      body (state (UScalar.ofNatTrunc (i.val + 1)) a) =
+        ok (.cont (state (UScalar.ofNatTrunc i.val) (a * x + f i)))) :
+    loop body (state (UScalar.ofNatTrunc n) 0) = ok (out (∑ i, f i * x ^ i.val)) := by
+  let g := fun j => if h : j < n then f ⟨j, h⟩ else 0
+  have sum : ∑ i ∈ Finset.range n, g i * x ^ i = ∑ i, f i * x ^ i.val := by
+    rw [← Fin.sum_univ_eq_sum_range]
+    simp [g]
+  rw [← sum]
+  refine loop.eq_horner n g x (fun j => state (UScalar.ofNatTrunc j)) out ?_ ?_
+  · rwa [Usize.ofNatTrunc_zero]
+  intro j hj a
+  have bound := lt_of_le_of_lt hj hn
+  simp only [g, dite_eq_left hj]
+  exact step ⟨j, hj⟩ a (Usize.ofNatTrunc_succ_pos bound) (Usize.ofNatTrunc_sub_one bound)
 
 end Aeneas.Std
