@@ -1,12 +1,13 @@
 module
 public import Aeneas.Std.Scalar.Core
+public import Aeneas.Std.Scalar.Elab
 public import Aeneas.Tactic.Solver.ScalarTac
 public import Mathlib.Data.BitVec
 public section
 
 namespace Aeneas.Std
 
-open Result Error Arith
+open Result Error Arith ScalarElab
 
 /-- Important theorem to reason with `Int.bmod` in the proofs about `IScalar` -/
 theorem bmod_pow_numBits_eq_of_lt (ty : IScalarTy) (x : Int)
@@ -203,5 +204,18 @@ theorem UScalar.ofNatTrunc_le {ty : UScalarTy} {i j : Nat}
     (hi : i < 2 ^ ty.numBits) (hj : j < 2 ^ ty.numBits) :
     ofNatTrunc (ty := ty) i ≤ ofNatTrunc j ↔ i ≤ j := by
   rw [le_equiv, ofNatTrunc_val hi, ofNatTrunc_val hj]
+
+uscalar theorem «%S».ofNatTrunc_zero :
+    UScalar.ofNatTrunc (ty := UScalarTy.«%S») 0 = «%S».ofNat 0 (by decide) :=
+  UScalar.ofNatTrunc_val_self («%S».ofNat 0 (by decide))
+
+uscalar theorem «%S».ofNatTrunc_succ_pos {i : Nat} (h : i + 1 < 2 ^ UScalarTy.«%S».numBits) :
+    UScalar.ofNatTrunc (ty := UScalarTy.«%S») (i + 1) > «%S».ofNat 0 (by decide) := by
+  rw [gt_iff_lt, UScalar.lt_equiv, UScalar.ofNatTrunc_val h]
+  exact Nat.succ_pos i
+
+/-- For an in-bounds literal, truncation agrees with the checked constructor. -/
+theorem UScalar.ofNatTrunc_eq_ofNat {ty} {i : Nat} (h : i ≤ UScalar.cMax ty) :
+    ofNatTrunc (ty := ty) i = ofNat i h := ofNatTrunc_val_self (ofNat i h)
 
 end Aeneas.Std

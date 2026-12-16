@@ -167,4 +167,13 @@ theorem UScalar.mul_eq_ok {ty} (x y : UScalar ty) (h : x.val * y.val ≤ UScalar
   intro z hv
   rw [← hv, ofNatTrunc_val_self]
 
+/-- A natural factor can be truncated when the product fits, even if the other factor is zero. -/
+theorem UScalar.mul_ofNatTrunc {ty} (x : UScalar ty) {i : Nat}
+    (h : x.val * i < 2 ^ ty.numBits) :
+    x * ofNatTrunc (ty := ty) i = ok (ofNatTrunc (x.val * i)) := by
+  by_cases hx : x.val = 0
+  · rw [mul_eq_ok _ _ (by simp [hx]), hx, Nat.zero_mul, Nat.zero_mul]
+  have hi := ofNatTrunc_val ((Nat.le_mul_of_pos_left i (Nat.pos_of_ne_zero hx)).trans_lt h)
+  rw [mul_eq_ok _ _ (by rw [hi, UScalar.max]; omega), hi]
+
 end Aeneas.Std

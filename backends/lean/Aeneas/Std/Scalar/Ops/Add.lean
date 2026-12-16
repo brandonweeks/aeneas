@@ -192,6 +192,11 @@ theorem UScalar.ofNatTrunc_add {ty : UScalarTy} {i j : Nat} (h : i + j < 2 ^ ty.
   have hj := ofNatTrunc_val (ty := ty) (show j < _ by omega)
   rw [add_eq_ok _ _ (by rw [hi, hj, UScalar.max]; omega), hi, hj]
 
+/- A checked counter increment gives the scalar representing the next index. -/
+uscalar theorem «%S».add_one_eq_ok (x : «%S») (h : x.val + 1 < 2 ^ UScalarTy.«%S».numBits) :
+    x + «%S».ofNat 1 (by decide) = ok (UScalar.ofNatTrunc (x.val + 1)) :=
+  UScalar.add_eq_ok _ _ (by scalar_tac)
+
 theorem Usize.ofNatTrunc_add_one {i : Nat} (h : i + 1 < 2 ^ UScalarTy.Usize.numBits) :
     UScalar.ofNatTrunc (ty := .Usize) i + (Usize.ofNat 1 (by decide)) = ok (UScalar.ofNatTrunc (i + 1)) := by
   rw [← UScalar.ofNatTrunc_val_self (Usize.ofNat 1 (by decide))]

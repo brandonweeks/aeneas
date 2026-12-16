@@ -127,4 +127,12 @@ iscalar @[step] theorem «%S».rem_spec (x : «%S») {y : «%S»} (hnz : y.val �
   x % y ⦃ z => (↑z : Int) = Int.tmod ↑x ↑y ⦄ :=
   IScalar.rem_spec x hnz
 
+/-- Exact result of checked unsigned remainder with a nonzero divisor. -/
+theorem UScalar.rem_eq_ok {ty} (x y : UScalar ty) (h : y.val ≠ 0) :
+    x % y = ok (ofNatTrunc (x.val % y.val)) := by
+  apply spec_eq_iff.mp
+  apply spec_mono (rem_spec x h)
+  intro z hv
+  rw [← hv, ofNatTrunc_val_self]
+
 end Aeneas.Std
