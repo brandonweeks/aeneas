@@ -489,6 +489,53 @@ def Array.Insts.CoreConvertAsMutSlice (T : Type _) (N : Std.Usize) :
   as_mut := Array.Insts.CoreConvertAsMutSlice.as_mut
 }
 
+/-- Copy into a mutable array range. The write-back function preserves both parts
+of the array outside the borrowed range, even for an empty source. -/
+theorem Array.index_mut_copy_range {α : Type u} [Inhabited α] {n : Usize}
+    (inst : core.marker.Copy α) (a : Array α n) (src : Slice α) {i j : Nat}
+    (hlen : i + src.val.length = j) (hj : j ≤ n.val) :
+    ∃ s back, core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) a
+        ⟨UScalar.ofNatTrunc i, UScalar.ofNatTrunc j⟩ = ok (s, back) ∧
+      core.slice.Slice.copy_from_slice inst s src = ok src ∧
+      (back src).val = a.val.take i ++ src.val ++ a.val.drop j := by
+  have hi := UScalar.ofNatTrunc_val (ty := .Usize) ((show i ≤ n.val by omega).trans_lt n.hBounds)
+  have he := UScalar.ofNatTrunc_val (ty := .Usize) (hj.trans_lt n.hBounds)
+  obtain ⟨⟨s, back⟩, h, _, hs, hb⟩ := spec_iff_exists.mp
+    (Array.index_mut_SliceIndexRangeUsizeSlice.step a ⟨UScalar.ofNatTrunc i, UScalar.ofNatTrunc j⟩
+      (by simp only [UScalar.le_equiv, hi, he]; omega) (by simp only [UScalar.le_equiv, he, hj]))
+  refine ⟨s, back, h, spec_eq_iff.mp (core.slice.Slice.copy_from_slice.step_spec inst s src ?_), ?_⟩
+  · simp only [hi, he, Slice.length] at hs
+    unfold Slice.length
+    omega
+  · have fits : src.val.length ≤ n.val - i := by omega
+    simp only [hb, hi, List.setSlice!, Array.length_eq, Nat.min_eq_left fits, List.take_length, hlen]
+
+/-- Two consecutive copies replace one contiguous interval by the concatenated sources.
+The witnesses expose both mutable borrows in the order emitted by the translation. -/
+theorem Array.index_mut_copy_adjacent {α : Type u} [Inhabited α] {n : Usize}
+    (inst : core.marker.Copy α) (a : Array α n) (x y : Slice α) {i j k : Nat}
+    (hx : i + x.val.length = j) (hy : j + y.val.length = k) (hk : k ≤ n.val) :
+    ∃ s back t back', core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) a
+        ⟨UScalar.ofNatTrunc i, UScalar.ofNatTrunc j⟩ = ok (s, back) ∧
+      core.slice.Slice.copy_from_slice inst s x = ok x ∧
+      core.array.Array.index_mut (core.ops.index.IndexMutSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) (back x)
+        ⟨UScalar.ofNatTrunc j, UScalar.ofNatTrunc k⟩ = ok (t, back') ∧
+      core.slice.Slice.copy_from_slice inst t y = ok y ∧
+      (back' y).val = a.val.take i ++ x.val ++ y.val ++ a.val.drop k := by
+  obtain ⟨s, back, hs, cx, vx⟩ := index_mut_copy_range inst a x hx (by omega)
+  obtain ⟨t, back', ht, cy, vy⟩ := index_mut_copy_range inst (back x) y hy hk
+  refine ⟨s, back, t, back', hs, cx, ht, cy, ?_⟩
+  have len : (a.val.take i ++ x.val).length = j := by
+    rw [List.length_append, List.length_take, Array.length_eq, Nat.min_eq_left (by omega), hx]
+  have drop : (back x).val.drop j = a.val.drop j := by
+    rw [vx, ← len, List.drop_left]
+  have take : (back x).val.take j = a.val.take i ++ x.val := by
+    rw [vx, ← len, List.take_left]
+  rw [vy, take, ← hy, ← List.drop_drop, drop, List.drop_drop]
+
 /-- A contiguous range of a tabulation is the finite family starting at the lower bound. -/
 theorem Array.index_tabulate_range {α : Type u} {n : Usize} (f : Nat → α)
     {a b k : Nat} (h : a + k = b) (hb : b ≤ n.val) :

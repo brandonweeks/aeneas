@@ -144,6 +144,11 @@ theorem spec_and {m : Result α} {p q : Post α} (h₁ : spec m p) (h₂ : spec 
     spec m (fun value => p value ∧ q value) :=
   DWP.and_iff.mpr ⟨h₁, h₂⟩
 
+/-- A total-correctness specification supplies both an exact result and its postcondition. -/
+theorem spec_iff_exists {α : Type u} {m : Result α} {p : Post α} :
+    spec m p ↔ ∃ value, m = ok value ∧ p value := by
+  cases m <;> simp [spec_ok, spec_div]
+
 theorem spec_exists {m : Result α} {p : Post α} (h : spec m p) : ∃ value, p value :=
   let ⟨value, _, hp⟩ := DWP.exists h
   ⟨value, hp⟩
