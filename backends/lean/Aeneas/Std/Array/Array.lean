@@ -498,6 +498,27 @@ theorem Array.index_ofFn {α : Type u} {n : Usize} (f : Fin n.val → α) {i : N
   have h := UScalar.ofNatTrunc_val (ty := .Usize) (hi.trans n.hBounds)
   simp only [index_usize_ofFn f _ (h.trans_lt hi), h]
 
+/-- Form an array with the length cast to `usize`. If the cast truncates the
+length, only the prefix of that length is used. -/
+@[expose] def Array.ofFnTrunc {α : Type u} {n : Nat} (f : Fin n → α) :
+    Array α (UScalar.ofNatTrunc n) :=
+  ofFn _ fun i => f (i.castLE (Nat.mod_le _ _))
+
+/-- A representable length preserves the entire finite family. -/
+theorem Array.val_ofFnTrunc {α : Type u} {n : Nat} (f : Fin n → α)
+    (hn : n < 2 ^ UScalarTy.Usize.numBits) :
+    (ofFnTrunc f).val = List.ofFn f := by
+  rw [ofFnTrunc, val_ofFn]
+  exact List.ext_getElem (by simp [UScalar.ofNatTrunc_val hn]) fun i hi hj => by
+    rw [List.getElem_ofFn, List.getElem_ofFn]
+    rfl
+
+theorem Array.index_ofFnTrunc {α : Type u} {n : Nat} (f : Fin n → α)
+    (hn : n < 2 ^ UScalarTy.Usize.numBits) {i : Nat} (hi : i < n) :
+    (ofFnTrunc f).index_usize (UScalar.ofNatTrunc i) = ok (f ⟨i, hi⟩) := by
+  rw [ofFnTrunc, index_ofFn _ (by rwa [UScalar.ofNatTrunc_val hn])]
+  rfl
+
 /-- An array specified by its entries on the natural indices below its length. -/
 @[expose] def Array.tabulate {α : Type u} (n : Usize) (f : Nat → α) : Array α n :=
   ofFn n fun i => f i.val

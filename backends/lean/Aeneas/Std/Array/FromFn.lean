@@ -134,6 +134,17 @@ theorem core.array.from_fn.eq_ofFn {T F : Type u} {n : Usize}
   intro i hi
   simpa using h i hi
 
+/-- A closure that preserves its state builds the full family when its length fits. -/
+theorem core.array.from_fn.eq_ofFnTrunc {T F : Type u} {n : Nat}
+    {inst : core.ops.function.FnMut F Usize T} {state : F} {f : Fin n → T}
+    (hn : n < 2 ^ UScalarTy.Usize.numBits)
+    (h : ∀ (i : Usize) (hi : i.val < n),
+      inst.call_mut state i = ok (f ⟨i.val, hi⟩, state)) :
+    core.array.from_fn (UScalar.ofNatTrunc n) inst state = ok (Array.ofFnTrunc f) := by
+  apply core.array.from_fn.eq_ofFn
+  intro i hi
+  exact h i (hi.trans_eq (UScalar.ofNatTrunc_val hn))
+
 /-- A closure with unchanged state builds the tabulation of its results. -/
 theorem core.array.from_fn.eq_tabulate {T F : Type u} {n : Usize}
     {inst : core.ops.function.FnMut F Usize T} {state : F} {f : Nat → T}
