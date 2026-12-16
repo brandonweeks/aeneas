@@ -25,4 +25,16 @@ theorem spec_massert (b : Prop) [Decidable b] : Std.WP.spec (massert b) P ↔ (b
 @[simp, global_simps] theorem massert_True : massert True = ok () := by simp [massert]
 @[simp, global_simps] theorem massert_False : massert False = fail .assertionFailure := by simp [massert]
 
+/-- Converting a result to an option preserves exactly its successful values. -/
+theorem Option.ofResult_eq_some_iff {α : Type u} {r : Result α} {x : α} :
+    Option.ofResult r = some x ↔ r = ok x := by
+  cases r <;> simp [Option.ofResult]
+
+/-- A successful Boolean check on a result supplies both the returned value and
+the fact that it passed the check. -/
+theorem Option.any_ofResult_eq_true {α : Type u} {r : Result α} {p : α → Bool} :
+    (Option.ofResult r).any p = true ↔ ∃ x, r = ok x ∧ p x = true := by
+  rw [Option.any_eq_true]
+  simp only [Option.ofResult_eq_some_iff]
+
 end Aeneas.Std
