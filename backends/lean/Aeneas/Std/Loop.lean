@@ -98,6 +98,22 @@ theorem loop.eq_count (n : Nat) (p : Nat → Prop) [DecidablePred p]
   rw [Finset.range_add_one, Finset.filter_insert]
   by_cases h : p i <;> simp [h]
 
+/-- Evaluate a countdown with a changing accumulator. Each step must return a
+smaller counter and preserve the predicted final result. The prediction may
+depend on both the accumulator and the number of remaining steps. -/
+theorem loop.eq_countdown {A : Type w} (n : Nat) (state : Nat → A → α)
+    (result : Nat → A → β) (a : A)
+    (done : ∀ v, body (state 0 v) = ok (.done (result 0 v)))
+    (step : ∀ i < n, ∀ v, ∃ w, body (state (i + 1) v) = ok (.cont (state i w)) ∧
+      result i w = result (i + 1) v) :
+    loop body (state n a) = ok (result n a) := by
+  induction n generalizing a with
+  | zero => rw [loop.eq_1, done, bind_ok]
+  | succ n ih =>
+    obtain ⟨w, h, hw⟩ := step n (Nat.lt_succ_self _) a
+    rw [loop.eq_1, h, bind_ok]
+    exact (ih w (fun i hi => step i (Nat.lt_succ_of_lt hi))).trans (congrArg ok hw)
+
 /-- A descending loop with Horner updates evaluates the power sum. The accumulator
 is multiplied on the right, so coefficients need not commute with the argument. -/
 theorem loop.eq_horner {R : Type w} [Semiring R] (n : Nat) (f : Nat → R) (x : R)
@@ -105,16 +121,14 @@ theorem loop.eq_horner {R : Type w} [Semiring R] (n : Nat) (f : Nat → R) (x : 
     (done : ∀ a, body (state 0 a) = ok (.done (out a)))
     (step : ∀ i < n, ∀ a, body (state (i + 1) a) = ok (.cont (state i (a * x + f i)))) :
     loop body (state n 0) = ok (out (∑ i ∈ Finset.range n, f i * x ^ i)) := by
-  suffices ∀ m ≤ n, ∀ a, loop body (state m a) =
-      ok (out (a * x ^ m + ∑ j ∈ Finset.range m, f j * x ^ j)) by
-    simpa only [zero_mul, zero_add] using this n le_rfl 0
-  intro m hm a
-  induction m generalizing a with
-  | zero => rw [loop.eq_1, done, bind_ok]; simp
-  | succ m ih =>
-    rw [loop.eq_1, step m hm, bind_ok]
-    dsimp only
-    rw [ih (by omega), add_mul, mul_assoc, ← pow_succ',
-      add_assoc, add_comm (f m * x ^ m), Finset.sum_range_succ]
+  let result := fun m a => out (a * x ^ m + ∑ j ∈ Finset.range m, f j * x ^ j)
+  suffices loop body (state n 0) = ok (result n 0) by simpa [result] using this
+  refine loop.eq_countdown n state result 0 ?_ ?_
+  · intro a
+    simpa [result] using done a
+  intro i hi a
+  refine ⟨_, step i hi a, ?_⟩
+  unfold result
+  rw [add_mul, mul_assoc, ← pow_succ', add_assoc, add_comm (f i * x ^ i), Finset.sum_range_succ]
 
 end Aeneas.Std
