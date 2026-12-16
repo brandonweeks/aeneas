@@ -555,13 +555,13 @@ theorem Array.index_mut_copy_adjacent_repeat {α : Type u} [Inhabited α] {n : U
   refine ⟨s, back, t, back', hs, cx, ht, cy, Array.ext _ _ ?_⟩
   rw [val, repeat_val, List.take_replicate, Nat.min_eq_left (by omega), List.drop_replicate, hout]
 
-/-- A contiguous range of a tabulation is the finite family starting at the lower bound. -/
-theorem Array.index_tabulate_range {α : Type u} {n : Usize} (f : Nat → α)
+/-- A range of `ofFn n f` lists the entries of `f` starting at the lower bound. -/
+theorem Array.index_ofFn_range {α : Type u} {n : Usize} (f : Fin n.val → α)
     {a b k : Nat} (h : a + k = b) (hb : b ≤ n.val) :
     ∃ s, core.array.Array.index (core.ops.index.IndexSlice
-        (core.slice.index.SliceIndexRangeUsizeSlice α)) (tabulate n f)
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) (ofFn n f)
         ⟨UScalar.ofNatTrunc a, UScalar.ofNatTrunc b⟩ = ok s ∧
-      s.val = List.ofFn (fun i : Fin k => f (a + i.val)) := by
+      s.val = List.ofFn (fun i : Fin k => f ⟨a + i.val, by omega⟩) := by
   have ha := UScalar.ofNatTrunc_val (ty := .Usize) (show a < _ from
     (show a ≤ n.val by omega).trans_lt n.hBounds)
   have hv := UScalar.ofNatTrunc_val (ty := .Usize) (hb.trans_lt n.hBounds)
@@ -571,7 +571,51 @@ theorem Array.index_tabulate_range {α : Type u} {n : Usize} (f : Nat → α)
   simp only [Slice.from_val, Array.to_slice, ha, hv]
   refine List.ext_getElem (by simp [List.slice_length]; omega) fun i hi hj => ?_
   rw [List.getElem_slice _ _ _ _ (by simp only [List.length_ofFn] at hj; simp; omega)]
-  simp [tabulate]
+  simp
+
+/-- Copy a range of an array given by its entries into a slice of the same length. The
+witness is both the borrowed source and the new value of the destination. -/
+theorem Array.index_copy_ofFn_range {α : Type u} {n : Usize}
+    (inst : core.marker.Copy α) (f : Fin n.val → α) {a b k : Nat}
+    {dst : Slice α} (hd : dst.len = UScalar.ofNatTrunc k)
+    (h : a + k = b) (hb : b ≤ n.val) :
+    ∃ s, core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) (ofFn n f)
+        ⟨UScalar.ofNatTrunc a, UScalar.ofNatTrunc b⟩ = ok s ∧
+      core.slice.Slice.copy_from_slice inst dst s = ok s ∧
+      s.val = List.ofFn (fun i : Fin k => f ⟨a + i.val, by omega⟩) := by
+  obtain ⟨s, hs, hv⟩ := index_ofFn_range f h hb
+  exact ⟨s, hs, core.slice.Slice.copy_from_slice.eq_ok inst dst s
+    (hd.trans (Slice.len_ofFn hv).symm), hv⟩
+
+/-- Copy adjacent ranges out of a single array. The two results are the restrictions
+of the original family to the respective intervals, which may be empty. -/
+theorem Array.index_copy_adjacent {α : Type u} {n : Usize}
+    (inst : core.marker.Copy α) (f : Fin n.val → α) {a b c k p : Nat}
+    {x y : Slice α} (hx : x.len = UScalar.ofNatTrunc k) (hy : y.len = UScalar.ofNatTrunc p)
+    (ha : a + k = b) (hb : b + p = c) (hc : c ≤ n.val) :
+    ∃ s t, core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) (ofFn n f)
+        ⟨UScalar.ofNatTrunc a, UScalar.ofNatTrunc b⟩ = ok s ∧
+      core.slice.Slice.copy_from_slice inst x s = ok s ∧
+      core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) (ofFn n f)
+        ⟨UScalar.ofNatTrunc b, UScalar.ofNatTrunc c⟩ = ok t ∧
+      core.slice.Slice.copy_from_slice inst y t = ok t ∧
+      s.val = List.ofFn (fun i : Fin k => f ⟨a + i.val, by omega⟩) ∧
+      t.val = List.ofFn (fun i : Fin p => f ⟨b + i.val, by omega⟩) := by
+  obtain ⟨s, hs, cx, vs⟩ := index_copy_ofFn_range inst f hx ha (by omega)
+  obtain ⟨t, ht, cy, vt⟩ := index_copy_ofFn_range inst f hy hb hc
+  exact ⟨s, t, hs, cx, ht, cy, vs, vt⟩
+
+/-- A contiguous range of a tabulation is the finite family starting at the lower bound. -/
+theorem Array.index_tabulate_range {α : Type u} {n : Usize} (f : Nat → α)
+    {a b k : Nat} (h : a + k = b) (hb : b ≤ n.val) :
+    ∃ s, core.array.Array.index (core.ops.index.IndexSlice
+        (core.slice.index.SliceIndexRangeUsizeSlice α)) (tabulate n f)
+        ⟨UScalar.ofNatTrunc a, UScalar.ofNatTrunc b⟩ = ok s ∧
+      s.val = List.ofFn (fun i : Fin k => f (a + i.val)) :=
+  index_ofFn_range (n := n) (fun i => f i.val) h hb
 
 /-- Copy a range of a tabulated array into a slice of the same length. The
 witness is both the borrowed source and the new value of the destination. -/
@@ -583,10 +627,8 @@ theorem Array.index_copy_tabulate_range {α : Type u} {n : Usize}
         (core.slice.index.SliceIndexRangeUsizeSlice α)) (tabulate n f)
         ⟨UScalar.ofNatTrunc a, UScalar.ofNatTrunc b⟩ = ok s ∧
       core.slice.Slice.copy_from_slice inst dst s = ok s ∧
-      s.val = List.ofFn (fun i : Fin k => f (a + i.val)) := by
-  obtain ⟨s, hs, hv⟩ := index_tabulate_range f h hb
-  exact ⟨s, hs, core.slice.Slice.copy_from_slice.eq_ok inst dst s
-    (hd.trans (Slice.len_ofFn hv).symm), hv⟩
+      s.val = List.ofFn (fun i : Fin k => f (a + i.val)) :=
+  index_copy_ofFn_range (n := n) inst (fun i => f i.val) hd h hb
 
 /-- Taking a prefix keeps the original indices. -/
 theorem Array.index_tabulate_prefix {α : Type u} {n : Usize} (f : Nat → α)
