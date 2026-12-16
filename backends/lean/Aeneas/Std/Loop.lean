@@ -1,11 +1,13 @@
 module
 
 public import Aeneas.Std.WP
+public import Aeneas.Std.Slice
 public import Aeneas.Std.Array.Array
 public import Aeneas.Std.Scalar.Notations
 public import Aeneas.Std.Scalar.Ops.Sub
 public import Mathlib.Algebra.BigOperators.Ring.Finset
 public import Mathlib.Data.Fintype.BigOperators
+public import Mathlib.Data.Fintype.Fin
 
 /-! Exact results for loops traversing arrays and accumulating values.
 The state and output encodings let callers keep the mathematical accumulator separate
@@ -48,6 +50,89 @@ theorem loop.eq_foldl {X : Type w} {A : Type x} {n : Nat} (xs : Fin n → X)
   rw [step i hi]
   simp only [acc, List.take_succ_eq_append_getElem (show i < (List.ofFn xs).length by simpa),
     List.getElem_ofFn, List.foldl_append, List.foldl_cons, List.foldl_nil]
+
+/-- The slice contains the encodings of the members of `s` exactly once each,
+in any order. The witness enumerates the elements before encoding them. -/
+@[expose] def Slice.Enumerates {X : Type w} {Y : Type x} [DecidableEq X]
+    (v : Slice Y) (encode : X → Y) (s : Finset X) : Prop :=
+  ∃ e : Fin s.card → X, v.val = List.ofFn (encode ∘ e) ∧ Finset.univ.image e = s
+
+section
+variable {X : Type w} {Y : Type x} [DecidableEq X]
+    {v : Slice Y} {encode : X → Y} {s : Finset X}
+
+theorem Slice.Enumerates.len_val (h : v.Enumerates encode s) : v.len.val = s.card := by
+  obtain ⟨_, hv, _⟩ := h
+  rw [Slice.len_val]
+  change v.val.length = _
+  simp [hv]
+
+theorem Slice.Enumerates.len (h : v.Enumerates encode s) :
+    v.len = UScalar.ofNatTrunc s.card := by
+  rw [← h.len_val, UScalar.ofNatTrunc_val_self]
+
+/-- An enumeration can equivalently be specified on a natural range.
+Nonemptiness is only needed to extend the enumeration past the end. -/
+theorem Slice.enumerates_iff_image_range [Nonempty X] :
+    v.Enumerates encode s ↔ ∃ e : Nat → X,
+      v.val = List.ofFn (fun j : Fin s.card => encode (e j.val)) ∧
+      (Finset.range s.card).image e = s := by
+  simp only [← Finset.image_fin_univ, Finset.image_image]
+  constructor
+  · rintro ⟨e, hv, he⟩
+    let g := fun j => if h : j < s.card then e ⟨j, h⟩ else Classical.arbitrary X
+    refine ⟨g, ?_, ?_⟩
+    · simpa [g, Function.comp_def] using hv
+    · simpa [g, Function.comp_def] using he
+  · rintro ⟨e, hv, he⟩
+    exact ⟨fun i => e i.val, hv, he⟩
+
+/-- Traverse a slice enumerating a finite set. The invariant can depend on the
+set of elements seen so far. Each step gets a duplicate-free prefix, a successful
+read and a checked increment. The slice length bounds the counter. -/
+theorem loop.eq_fold_finset (hv : v.Enumerates encode s)
+    (state : Finset X → Usize → α) {start : α} {out : β}
+    (init : start = state ∅ 0#usize)
+    (done : body (state s v.len) = ok (.done out))
+    (step : ∀ (e : Nat → X) (i : Nat), Set.InjOn e ↑(Finset.range (i + 1)) →
+      UScalar.ofNatTrunc i < v.len →
+      v.index_usize (UScalar.ofNatTrunc i) = ok (encode (e i)) →
+      UScalar.ofNatTrunc (ty := .Usize) i + 1#usize = ok (UScalar.ofNatTrunc (i + 1)) →
+      body (state ((Finset.range i).image e) (UScalar.ofNatTrunc i)) =
+        ok (.cont (state ((Finset.range (i + 1)).image e) (UScalar.ofNatTrunc (i + 1))))) :
+    loop body start = ok out := by
+  rcases isEmpty_or_nonempty X with empty | inhabited
+  · refine loop.eq_of_steps (fun _ => state s v.len) 0 ?_ done (by simp)
+    simpa [hv.len, Finset.eq_empty_of_isEmpty s, Usize.ofNatTrunc_zero] using init
+  obtain ⟨e, he, hs⟩ := Slice.enumerates_iff_image_range.mp hv
+  have len := hv.len_val
+  have inj : Set.InjOn e ↑(Finset.range s.card) :=
+    Finset.card_image_iff.mp (by rw [hs, Finset.card_range])
+  refine loop.eq_of_steps (fun i => state ((Finset.range i).image e) (UScalar.ofNatTrunc i))
+    s.card ?_ ?_ ?_
+  · simpa [Usize.ofNatTrunc_zero] using init
+  · rw [hs, ← len, UScalar.ofNatTrunc_val_self]
+    exact done
+  intro i hi
+  have lt := hi.trans_eq len.symm
+  have bound := v.len.hBounds
+  refine step e i (inj.mono (Finset.range_mono hi)) ?_ (Slice.index_usize_ofFn he hi)
+    (Usize.ofNatTrunc_add_one (lt_of_le_of_lt lt bound))
+  rw [UScalar.lt_equiv, UScalar.ofNatTrunc_val (lt.trans bound)]
+  exact lt
+
+end
+
+/-- Reverse an index read from a slice. The read can occur between the two
+subtractions, as in `n - 1 - indices[i]`. -/
+theorem Slice.index_usize_rev {n : Nat} (hn : n < 2 ^ UScalarTy.Usize.numBits)
+    {v : Slice Usize} {i : Usize} {j : Fin n}
+    (read : v.index_usize i = ok (UScalar.ofNatTrunc j.val)) (k : Usize → Result β) :
+    bind (UScalar.ofNatTrunc (ty := .Usize) n - 1#usize) (fun last =>
+      bind (v.index_usize i) (fun x => bind (last - x) k)) =
+      k (UScalar.ofNatTrunc j.rev.val) := by
+  simp only [read, bind_ok]
+  rw [← Std.bind_assoc, Usize.ofNatTrunc_rev hn j, bind_ok]
 
 /-- A checked scan of a constant prefix. The body may stop early on other inputs.
 For each visited index the guard succeeds, the read returns the known value, and
