@@ -124,13 +124,21 @@ theorem core.array.from_fn.eq_of_call_mut {T F : Type u} {n : Usize}
   apply Array.ext
   exact List.ext_getElem (by simp) fun i hi hj => (hb i hi).1 hj
 
+/-- A stateless closure can be specified by its values on valid indices alone. -/
+theorem core.array.from_fn.eq_ofFn {T F : Type u} {n : Usize}
+    {inst : core.ops.function.FnMut F Usize T} {state : F} {f : Fin n.val → T}
+    (h : ∀ (i : Usize) (hi : i.val < n.val),
+      inst.call_mut state i = ok (f ⟨i.val, hi⟩, state)) :
+    core.array.from_fn n inst state = ok (Array.ofFn n f) := by
+  apply core.array.from_fn.eq_of_call_mut
+  intro i hi
+  simpa using h i hi
+
 /-- A closure with unchanged state builds the tabulation of its results. -/
 theorem core.array.from_fn.eq_tabulate {T F : Type u} {n : Usize}
     {inst : core.ops.function.FnMut F Usize T} {state : F} {f : Nat → T}
     (h : ∀ i : Usize, i.val < n.val → inst.call_mut state i = ok (f i.val, state)) :
-    core.array.from_fn n inst state = ok (Array.tabulate n f) := by
-  apply core.array.from_fn.eq_of_call_mut
-  intro i hi
-  simpa [Array.tabulate] using h i hi
+    core.array.from_fn n inst state = ok (Array.tabulate n f) :=
+  core.array.from_fn.eq_ofFn (f := fun i => f i.val) fun i hi => h i hi
 
 end Aeneas.Std

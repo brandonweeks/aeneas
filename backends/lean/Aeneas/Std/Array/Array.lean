@@ -480,31 +480,54 @@ def Array.Insts.CoreMarkerCopy {T : Type _} (N : Std.Usize)
   cloneInst := core.clone.CloneArray N markerCopyInst.cloneInst
 }
 
+/-- Construct a fixed-size array from exactly its valid indices, including the empty case. -/
+@[expose] def Array.ofFn {α : Type u} (n : Usize) (f : Fin n.val → α) : Array α n :=
+  .from (List.ofFn f) (by simp)
+
+@[simp] theorem Array.val_ofFn {α : Type u} {n : Usize} (f : Fin n.val → α) :
+    (ofFn n f).val = List.ofFn f :=
+  from_val _ _
+
+theorem Array.index_usize_ofFn {α : Type u} {n : Usize} (f : Fin n.val → α) (i : Usize)
+    (hi : i.val < n.val) : (ofFn n f).index_usize i = ok (f ⟨i.val, hi⟩) := by
+  simp [index_usize, hi]
+
+theorem Array.index_ofFn {α : Type u} {n : Usize} (f : Fin n.val → α) {i : Nat}
+    (hi : i < n.val) :
+    (ofFn n f).index_usize (UScalar.ofNatTrunc i) = ok (f ⟨i, hi⟩) := by
+  have h := UScalar.ofNatTrunc_val (ty := .Usize) (hi.trans n.hBounds)
+  simp only [index_usize_ofFn f _ (h.trans_lt hi), h]
+
 /-- An array specified by its entries on the natural indices below its length. -/
 @[expose] def Array.tabulate {α : Type u} (n : Usize) (f : Nat → α) : Array α n :=
-  .from (List.ofFn fun i : Fin n.val => f i.val) (by simp)
+  ofFn n fun i => f i.val
 
 /-- A constant tabulation is the array produced by Rust's repeat expression. -/
 theorem Array.tabulate_const {α : Type u} (n : Usize) (x : α) :
     tabulate n (fun _ => x) = Array.repeat n x := by
-  simp [tabulate, Array.repeat]
+  simp [tabulate, ofFn, Array.repeat]
 
 /-- Identify the entries of a tabulation with a finite family of the same length. -/
 theorem Array.val_tabulate_ofFn {α : Type u} {n : Usize} {k : Nat}
     {f : Nat → α} {g : Fin k → α} (hn : n.val = k) (h : ∀ i : Fin k, f i.val = g i) :
     (tabulate n f).val = List.ofFn g := by
   subst k
-  rw [tabulate, from_val]
+  rw [tabulate, val_ofFn]
   exact congrArg List.ofFn (funext h)
 
+/-- Any extension of a finite family to natural indices gives the same array. -/
+theorem Array.ofFn_eq_tabulate {α : Type u} {n : Usize} {f : Fin n.val → α} (g : Nat → α)
+    (h : ∀ i : Fin n.val, g i.val = f i) : ofFn n f = tabulate n g := by
+  apply Array.ext
+  rw [val_ofFn, val_tabulate_ofFn rfl h]
+
 theorem Array.index_usize_tabulate {α : Type u} {n : Usize} (f : Nat → α) (i : Usize)
-    (hi : i.val < n.val) : (tabulate n f).index_usize i = ok (f i.val) := by
-  simp [index_usize, tabulate, hi]
+    (hi : i.val < n.val) : (tabulate n f).index_usize i = ok (f i.val) :=
+  index_usize_ofFn (n := n) (fun j => f j.val) i hi
 
 theorem Array.index_tabulate {α : Type u} {n : Usize} (f : Nat → α) {i : Nat}
-    (hi : i < n.val) : (tabulate n f).index_usize (UScalar.ofNatTrunc i) = ok (f i) := by
-  have h := UScalar.ofNatTrunc_val (ty := .Usize) (hi.trans n.hBounds)
-  rw [index_usize_tabulate _ _ (h.trans_lt hi), h]
+    (hi : i < n.val) : (tabulate n f).index_usize (UScalar.ofNatTrunc i) = ok (f i) :=
+  index_ofFn (n := n) (fun j => f j.val) hi
 
 /-- An update to a tabulated array can be verified one position at a time. -/
 theorem Array.update_tabulate {α : Type u} {n : Usize} {f g : Nat → α} {x : α} {i : Nat}
@@ -515,7 +538,7 @@ theorem Array.update_tabulate {α : Type u} {n : Usize} {f g : Nat → α} {x : 
   apply spec_mono (update_spec _ _ _ (by simpa [hv] using hi))
   rintro _ rfl
   refine Array.ext _ _ (List.ext_getElem (by simp) fun j hj _ => ?_)
-  simp only [set_val_eq, tabulate, from_val, List.getElem_set, List.getElem_ofFn, hv]
+  simp only [set_val_eq, tabulate, val_ofFn, List.getElem_set, List.getElem_ofFn, hv]
   exact h j (by simpa using hj)
 
 /-! A left-to-right pass over an array replaces a prefix of the initial entries.
