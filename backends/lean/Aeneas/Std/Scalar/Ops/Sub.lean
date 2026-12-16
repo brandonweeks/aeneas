@@ -187,4 +187,27 @@ uscalar theorem «%S».ofNatTrunc_sub_one {i : Nat} (h : i + 1 < 2 ^ UScalarTy.�
   rw [← UScalar.ofNatTrunc_val_self («%S».ofNat 1 (by decide))]
   exact UScalar.ofNatTrunc_sub (ty := UScalarTy.«%S») (j := 1) (Nat.succ_pos _) h
 
+/-- Both checked subtractions in `len - 1 - i` succeed for an in-bounds index. -/
+theorem Usize.ofNatTrunc_rev {n : Nat} (hn : n < 2 ^ UScalarTy.Usize.numBits) (i : Fin n) :
+    bind (UScalar.ofNatTrunc (ty := .Usize) n - Usize.ofNat 1 (by decide))
+      (fun last => last - UScalar.ofNatTrunc (ty := .Usize) i.val) =
+      ok (UScalar.ofNatTrunc i.rev.val) := by
+  cases n with
+  | zero => exact Fin.elim0 i
+  | succ n =>
+    rw [Usize.ofNatTrunc_sub_one hn, bind_ok, Fin.val_rev, Nat.succ_sub_succ_eq_sub]
+    exact UScalar.ofNatTrunc_sub (ty := .Usize) (Nat.le_of_lt_succ i.isLt) (by omega)
+
+/-- Compute an index in forward or reversed order without unsigned underflow. -/
+theorem Usize.ofNatTrunc_rev_if {n : Nat} (hn : n < 2 ^ UScalarTy.Usize.numBits)
+    (rev : Bool) (i : Fin n) :
+    (if rev then
+      bind (UScalar.ofNatTrunc (ty := .Usize) n - Usize.ofNat 1 (by decide))
+        (fun last => last - UScalar.ofNatTrunc (ty := .Usize) i.val)
+    else ok (UScalar.ofNatTrunc i.val)) =
+      ok (UScalar.ofNatTrunc (if rev then i.rev else i).val) := by
+  cases rev
+  · rfl
+  · exact Usize.ofNatTrunc_rev hn i
+
 end Aeneas.Std
