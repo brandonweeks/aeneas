@@ -480,4 +480,29 @@ def Array.Insts.CoreMarkerCopy {T : Type _} (N : Std.Usize)
   cloneInst := core.clone.CloneArray N markerCopyInst.cloneInst
 }
 
+/-- An array specified by its entries on the natural indices below its length. -/
+@[expose] def Array.tabulate {α : Type u} (n : Usize) (f : Nat → α) : Array α n :=
+  .from (List.ofFn fun i : Fin n.val => f i.val) (by simp)
+
+theorem Array.index_usize_tabulate {α : Type u} {n : Usize} (f : Nat → α) (i : Usize)
+    (hi : i.val < n.val) : (tabulate n f).index_usize i = ok (f i.val) := by
+  simp [index_usize, tabulate, hi]
+
+theorem Array.index_tabulate {α : Type u} {n : Usize} (f : Nat → α) {i : Nat}
+    (hi : i < n.val) : (tabulate n f).index_usize (UScalar.ofNatTrunc i) = ok (f i) := by
+  have h := UScalar.ofNatTrunc_val (ty := .Usize) (hi.trans n.hBounds)
+  rw [index_usize_tabulate _ _ (h.trans_lt hi), h]
+
+/-- An update to a tabulated array can be verified one position at a time. -/
+theorem Array.update_tabulate {α : Type u} {n : Usize} {f g : Nat → α} {x : α} {i : Nat}
+    (hi : i < n.val) (h : ∀ j < n.val, (if i = j then x else f j) = g j) :
+    (tabulate n f).update (UScalar.ofNatTrunc i) x = ok (tabulate n g) := by
+  have hv := UScalar.ofNatTrunc_val (ty := .Usize) (hi.trans n.hBounds)
+  apply spec_eq_iff.mp
+  apply spec_mono (update_spec _ _ _ (by simpa [hv] using hi))
+  rintro _ rfl
+  refine Array.ext _ _ (List.ext_getElem (by simp) fun j hj _ => ?_)
+  simp only [set_val_eq, tabulate, from_val, List.getElem_set, List.getElem_ofFn, hv]
+  exact h j (by simpa using hj)
+
 end Aeneas.Std

@@ -109,4 +109,28 @@ theorem core.array.from_fn.spec_stateless {T F : Type u} (N : Usize)
     obtain rfl : g' = g := hstate _ _ hp
     exact ⟨hp, rfl⟩)
 
+/-- If every call returns the required entry and preserves the closure state,
+`from_fn` returns the specified array. -/
+theorem core.array.from_fn.eq_of_call_mut {T F : Type u} {n : Usize}
+    {inst : core.ops.function.FnMut F Usize T} {state : F} {a : Array T n}
+    (h : ∀ (i : Usize) (hi : i.val < n.val),
+      inst.call_mut state i = ok (a.val[i.val]'(by simpa using hi), state)) :
+    core.array.from_fn n inst state = ok a := by
+  apply spec_eq_iff.mp
+  apply spec_mono (core.array.from_fn.spec_stateless n inst state
+    (post := fun i r => (∀ hi : i < a.val.length, r.1 = a.val[i]) ∧ r.2 = state)
+    (by intro i hi; rw [h i hi]; simp) (by intro i r hr; exact hr.2))
+  intro b hb
+  apply Array.ext
+  exact List.ext_getElem (by simp) fun i hi hj => (hb i hi).1 hj
+
+/-- A closure with unchanged state builds the tabulation of its results. -/
+theorem core.array.from_fn.eq_tabulate {T F : Type u} {n : Usize}
+    {inst : core.ops.function.FnMut F Usize T} {state : F} {f : Nat → T}
+    (h : ∀ i : Usize, i.val < n.val → inst.call_mut state i = ok (f i.val, state)) :
+    core.array.from_fn n inst state = ok (Array.tabulate n f) := by
+  apply core.array.from_fn.eq_of_call_mut
+  intro i hi
+  simpa [Array.tabulate] using h i hi
+
 end Aeneas.Std
