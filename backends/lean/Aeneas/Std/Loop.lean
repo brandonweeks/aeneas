@@ -88,6 +88,37 @@ theorem loop.eq_tabulate {X : Type w} (n : Usize) (src dst : Nat → X)
     (Array.update_tabulatePrefix src dst hi) (Array.tabulatePrefix_skip src dst)
     (Usize.ofNatTrunc_add_one (lt_of_le_of_lt hi n.hBounds))
 
+/-- A left-to-right array pass specified by finite families. The step receives a
+valid index, the Rust loop guard, and successful reads, writes and increments. -/
+theorem loop.eq_ofFn {X : Type w} (n : Usize) (src dst : Fin n.val → X)
+    (state : Array X n → Usize → α) {out : β}
+    (done : body (state (Array.ofFn n dst) n) = ok (.done out))
+    (step : ∀ i : Fin n.val, ∀ a b : Array X n,
+      UScalar.ofNatTrunc i.val < n →
+      a.index_usize (UScalar.ofNatTrunc i.val) = ok (src i) →
+      a.update (UScalar.ofNatTrunc i.val) (dst i) = ok b →
+      (src i = dst i → a = b) →
+      UScalar.ofNatTrunc (ty := .Usize) i.val + 1#usize = ok (UScalar.ofNatTrunc (i.val + 1)) →
+      body (state a (UScalar.ofNatTrunc i.val)) =
+        ok (.cont (state b (UScalar.ofNatTrunc (i.val + 1))))) :
+    loop body (state (Array.ofFn n src) 0#usize) = ok out := by
+  by_cases hn : n.val = 0
+  · have h : src = dst := funext fun i => False.elim (by have := i.isLt; omega)
+    refine loop.eq_of_steps (fun _ => state (Array.ofFn n dst) n) 0 ?_ done (by simp)
+    rw [h, show 0#usize = n from UScalar.eq_of_val_eq hn.symm]
+  let : NeZero n.val := ⟨hn⟩
+  have extend (f : Fin n.val → X) :
+      Array.ofFn n f = Array.tabulate n (fun i => f (Fin.ofNat n.val i)) :=
+    Array.ofFn_eq_tabulate _ fun i => congrArg f (Fin.ofNat_val_eq_self i)
+  rw [extend] at done ⊢
+  refine loop.eq_tabulate n _ _ state done ?_
+  intro i hi
+  have lt : UScalar.ofNatTrunc i < n := by
+    rw [UScalar.lt_equiv, UScalar.ofNatTrunc_val (hi.trans n.hBounds)]
+    exact hi
+  rw [show Fin.ofNat n.val i = ⟨i, hi⟩ from Fin.ext (Nat.mod_eq_of_lt hi)]
+  exact fun a b => step ⟨i, hi⟩ a b lt
+
 /-- A loop that adds one term per iteration computes the sum over its index range. -/
 theorem loop.eq_sum {R : Type w} [AddCommMonoid R] (n : Nat) (f : Nat → R)
     (state : Nat → R → α) (out : R → β)
@@ -115,6 +146,43 @@ theorem loop.eq_count (n : Nat) (p : Nat → Prop) [DecidablePred p]
   unfold count
   rw [Finset.range_add_one, Finset.filter_insert]
   by_cases h : p i <;> simp [h]
+
+/-- Count the true entries of a Boolean array representing a finite set.
+The bound on the index also bounds the running count, so neither increment overflows. -/
+theorem loop.eq_count_flags (n : Usize) (s : Finset (Fin n.val))
+    (state : Usize → Usize → α) (out : Usize → β)
+    (done : ∀ c, body (state n c) = ok (.done (out c)))
+    (step : ∀ i c : Usize, i < n → ∀ (b : Bool) (c' i' : Usize),
+      (Array.ofFn n (fun j => decide (j ∈ s))).index_usize i = ok b →
+      (if b then c + 1#usize else ok c) = ok c' →
+      i + 1#usize = ok i' → body (state i c) = ok (.cont (state i' c'))) :
+    loop body (state 0#usize 0#usize) = ok (out (UScalar.ofNatTrunc s.card)) := by
+  let t := s.map Fin.valEmbedding
+  have sub : t ⊆ Finset.range n.val := by
+    intro i hi
+    obtain ⟨j, _, rfl⟩ := Finset.mem_map.mp hi
+    exact Finset.mem_range.mpr j.isLt
+  have card : ((Finset.range n.val).filter (· ∈ t)).card = s.card := by
+    rw [Finset.filter_mem_eq_inter, Finset.inter_eq_right.mpr sub, Finset.card_map]
+  rw [← card, ← Usize.ofNatTrunc_zero]
+  refine loop.eq_count n.val (· ∈ t)
+    (fun i c => state (UScalar.ofNatTrunc i) (UScalar.ofNatTrunc c))
+    (fun c => out (UScalar.ofNatTrunc c)) ?_ ?_
+  · intro c _
+    rw [UScalar.ofNatTrunc_val_self]
+    exact done _
+  intro i hi c hc
+  have lt : UScalar.ofNatTrunc i < n := by
+    rw [UScalar.lt_equiv, UScalar.ofNatTrunc_val (hi.trans n.hBounds)]
+    exact hi
+  refine step _ _ lt _ _ _ (Array.index_ofFn _ hi) ?_
+    (Usize.ofNatTrunc_add_one (lt_of_le_of_lt hi n.hBounds))
+  have mem : i ∈ t ↔ (⟨i, hi⟩ : Fin n.val) ∈ s :=
+    Finset.mem_map' Fin.valEmbedding (a := ⟨i, hi⟩) (s := s)
+  by_cases h : i ∈ t
+  · rw [ite_eq_left h, ite_eq_left (decide_eq_true (mem.mp h))]
+    exact Usize.ofNatTrunc_add_one (lt_of_le_of_lt (hc.trans_lt hi) n.hBounds)
+  · simp [h, mt mem.mpr h]
 
 /-- Evaluate a countdown with a changing accumulator. Each step must return a
 smaller counter and preserve the predicted final result. The prediction may
