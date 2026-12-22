@@ -147,6 +147,22 @@ theorem loop.spec_decr_nat
 
 - **`loop.spec`** — general version with an arbitrary well-founded termination measure (use when `Nat` isn't convenient).
 
+- **`loop.spec_range`** — for `for i in a..b` loops over unsigned integers. It supplies the measure, and the invariant only mentions the index reached and the loop's state. `IteratorRange.next_*_bind_spec` then splits the body into its last turn and any other:
+
+```lean
+apply loop.spec_range (fun i x => i ≤ n.val ∧ x.val = 2 * i)
+· simp                                  -- the invariant holds at the start
+· rintro it x hend ⟨hle, hx⟩
+  unfold my_loop.body
+  apply core.iter.range.IteratorRange.next_U32_bind_spec
+  · intro hlast _; ...                  -- the range is spent: prove the postcondition
+  · intro it1 hadv                      -- the range gives out `it.start`
+    have := hadv.lt hend                -- `it.start` is below the end of the range
+    step*
+```
+
+  Use `loop.spec_range_scan_inv` (or `loop.spec_range_scan`, without an invariant) when the range is the only state of the loop.
+
 **Proof pattern:**
 1. Identify the loop invariant (what holds at each iteration)
 2. Choose a termination measure (typically a `Nat` that decreases)
