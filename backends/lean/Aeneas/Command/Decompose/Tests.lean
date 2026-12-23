@@ -6,6 +6,9 @@ import Aeneas.Command.Decompose
 import Aeneas.Std
 import Aeneas.Do.Elab
 import Aeneas.Do.Delab
+-- `#print axioms` on Lean 4.38.0-rc2 cannot ask Lake about the hygienic names `irreducible_def`
+-- makes here, so load their bodies.
+import all Aeneas.Std.Scalar.Core
 
 open Aeneas.Std
 open Aeneas.Command.Decompose

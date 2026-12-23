@@ -67,6 +67,9 @@ end
 section
 open Aeneas.Std
 
+-- Since Lean 4.38, `native_decide` needs this.
+set_option trustEvalAsAxioms true
+
 -- UScalar: ~~~0 = maxVal
 example : ~~~(0#u8 : U8) = 255#u8 := by native_decide
 example : ~~~(0#u16 : U16) = 65535#u16 := by native_decide

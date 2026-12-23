@@ -52,8 +52,8 @@ theorem silentLoop_eq_div : (silentLoop : ITree E Unit) = ITree.div := by
   apply ITree.le_div_is_div
   refine silentLoop.fixpoint_induct (fun x => Lean.Order.PartialOrder.rel x ITree.div)
     (fun _ hc h => Lean.Order.csup_le hc h) ?_
-  intro x hx
-  simpa only [Bind.bind, ITree.pure_eq_ret, itree_ret_bind] using hx
+  -- Since Lean 4.38 the step is stated with the body already simplified to `x`.
+  exact fun _ _ hx => hx
 
 /-- DWP rejects a silent infinite program. -/
 example (Q : θ.Post Unit) (s : θ.State) : ¬ DWP θ silentLoop Q s := by
